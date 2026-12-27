@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản lý &amp; Cập nhật Bộ đề từ File Word (.docx)</title>
+  <link rel="stylesheet" href="./assets/css/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-logo">IT</span>
+        <span>
+          <span class="brand-text-sub">Công cụ dành cho Giảng viên</span>
+          <span class="brand-text-main">Quản lý &amp; Cập nhật Ngân hàng Câu hỏi</span>
+        </span>
+      </a>
+      <a class="btn btn-outline btn-sm" href="./index.html">← Về trang chủ hệ thống thi</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="container" style="max-width:900px">
+      <div class="card" style="margin-bottom:22px">
+        <h1 style="margin:0 0 8px;font-size:23px">Cập nhật thêm Bộ đề mới từ file Word (.docx)</h1>
+        <p style="margin:0 0 14px;color:var(--text-secondary);font-size:14.5px">
+          Hệ thống hỗ trợ <strong>2 cách</strong> để bổ sung <strong>Bộ đề số 2</strong> (hoặc cập nhật lại Bộ đề số 1) có định dạng giống tài liệu gốc (tiêu đề <code>MODULE ...:...</code>, câu hỏi đánh số, 4 đáp án A/B/C/D và <strong>đáp án đúng tô chữ màu đỏ</strong>):
+        </p>
+        <div style="padding:14px 16px;border-radius:10px;background:var(--surface-alt);border:1px solid var(--border);font-size:14px;margin-bottom:18px">
+          <strong>Cách 1 (Nhanh nhất trên máy tính Windows):</strong>
+          <ol style="margin:6px 0 0;padding-left:20px;color:var(--text-secondary)">
+            <li>Chép file Word Bộ đề 2 (ví dụ: <code>CNTT CB - Version 2 - 2027.docx</code>) vào thư mục <code>ly-thuyet\co-ban\</code> hoặc <code>ly-thuyet\nang-cao\</code>.</li>
+            <li>Nhấp đúp chạy file <code>cap-nhat-ngan-hang-cau-hoi.bat</code> trong thư mục <code>phan-mem-thi</code>.</li>
+          </ol>
+        </div>
+
+        <div style="padding:18px;border-radius:12px;background:var(--primary-soft);border:1px solid var(--primary-border)">
+          <strong style="display:block;margin-bottom:12px;font-size:15px">Cách 2: Nhập trực tiếp file Word (.docx) ngay trên trình duyệt</strong>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px">
+            <div>
+              <label style="display:block;font-size:12.5px;font-weight:600;margin-bottom:4px">Chọn Chương trình</label>
+              <select id="sel-program" style="width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--border-strong);background:#fff">
+                <option value="co-ban">Tin học Cơ bản (CNTT-CB)</option>
+                <option value="nang-cao">Tin học Nâng cao (CNTT-NC)</option>
+              </select>
+            </div>
+            <div>
+              <label style="display:block;font-size:12.5px;font-weight:600;margin-bottom:4px">Chọn Bộ đề cần nạp</label>
+              <select id="sel-set" style="width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--border-strong);background:#fff">
+                <option value="de-2" selected>Bộ đề số 2</option>
+                <option value="de-1">Bộ đề số 1</option>
+              </select>
+            </div>
+            <div>
+              <label style="display:block;font-size:12.5px;font-weight:600;margin-bottom:4px">Chọn file Word (.docx)</label>
+              <input type="file" id="inp-docx" accept=".docx" style="width:100%;padding:6px;background:#fff;border-radius:8px;border:1px solid var(--border-strong)" />
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+            <button type="button" id="btn-parse" class="btn btn-primary">Đọc &amp; Kiểm tra file .docx</button>
+            <button type="button" id="btn-download" class="btn btn-success" disabled>⬇ Tải file question-bank.js mới</button>
+          </div>
+          <div id="parse-log" style="margin-top:14px;font-size:13.5px;display:none"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 12px;font-size:17px">Trạng thái Ngân hàng Câu hỏi Hiện tại</h3>
+        <div id="bank-status"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="./assets/data/question-bank.js"></script>
+  <script>
+    (function () {
+      const bank = JSON.parse(JSON.stringify(window.QUESTION_BANK || {}));
+
+      function escapeHtml(s) {
+        return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+
+      function renderStatus() {
+        const el = document.getElementById("bank-status");
+        if (!bank.programs) {
+          el.textContent = "Chưa tải được dữ liệu.";
+          return;
+        }
+        const rows = [];
+        Object.keys(bank.programs).forEach(function (pKey) {
+          const p = bank.programs[pKey];
+          Object.keys(p.sets).forEach(function (sKey) {
+            const s = p.sets[sKey];
+            const badge = s.available
+              ? '<span class="status-badge ready">Sẵn sàng (' + s.totalQuestions + ' câu / ' + (s.modules || []).length + ' Module)</span>'
+              : '<span class="status-badge pending">Chưa có dữ liệu</span>';
+            rows.push(
+              '<div class="link-row">' +
+                '<div><strong>' + escapeHtml(p.fullName) + ' — ' + escapeHtml(s.name) + '</strong>' +
+                (s.sourceFile ? '<div style="font-size:12px;color:var(--text-muted)">Nguồn: ' + escapeHtml(s.sourceFile) + '</div>' : '') +
+                '</div>' +
+                badge +
+              '</div>'
+            );
+          });
+        });
+        el.innerHTML = '<div class="link-table">' + rows.join("") + '</div>';
+      }
+
+      // Pure browser ZIP reader to extract word/document.xml using native DecompressionStream
+      async function extractDocumentXml(arrayBuffer) {
+        const view = new DataView(arrayBuffer);
+        const bytes = new Uint8Array(arrayBuffer);
+        // Locate End of Central Directory (0x06054b50)
+        let eocdOffset = -1;
+        for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+          if (view.getUint32(i, true) === 0x06054b50) {
+            eocdOffset = i;
+            break;
+          }
+        }
+        if (eocdOffset < 0) throw new Error("File không đúng định dạng .docx (ZIP).");
+
+        const cdCount = view.getUint16(eocdOffset + 10, true);
+        let cdOffset = view.getUint32(eocdOffset + 16, true);
+        const decoder = new TextDecoder("utf-8");
+
+        for (let i = 0; i < cdCount; i++) {
+          if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
+          const method = view.getUint16(cdOffset + 10, true);
+          const compSize = view.getUint32(cdOffset + 20, true);
+          const nameLen = view.getUint16(cdOffset + 28, true);
+          const extraLen = view.getUint16(cdOffset + 30, true);
+          const commentLen = view.getUint16(cdOffset + 32, true);
+          const localOffset = view.getUint32(cdOffset + 42, true);
+          const name = decoder.decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+
+          if (name === "word/document.xml") {
+            const localNameLen = view.getUint16(localOffset + 26, true);
+            const localExtraLen = view.getUint16(localOffset + 28, true);
+            const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+            const compData = bytes.subarray(dataStart, dataStart + compSize);
+            if (method === 0) {
+              return decoder.decode(compData);
+            }
+            if (method === 8 && typeof DecompressionStream !== "undefined") {
+              const ds = new DecompressionStream("deflate-raw");
+              const blob = new Blob([compData]);
+              const stream = blob.stream().pipeThrough(ds);
+              const decompBuf = await new Response(stream).arrayBuffer();
+              return decoder.decode(decompBuf);
+            }
+            throw new Error("Trình duyệt không hỗ trợ giải nén trực tiếp, vui lòng dùng Cách 1 (.bat).");
+          }
+          cdOffset += 46 + nameLen + extraLen + commentLen;
+        }
+        throw new Error("Không tìm thấy word/document.xml trong file.");
+      }
+
+      function parseWordXml(xmlString, prefix) {
+        const parser = new DOMParser();
+        const xmlDoc = parser.parseFromString(xmlString, "application/xml");
+        const wNs = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        const paras = Array.from(xmlDoc.getElementsByTagNameNS(wNs, "p"));
+
+        let inBody = false;
+        let currentModuleCode = "CHUNG";
+        let currentModuleTitle = "Kiến thức chung";
+        const moduleOrder = [];
+        const moduleMap = {};
+        const questions = [];
+        let curQ = null;
+        let globalIndex = 0;
+        let moduleQuestionCounter = 0;
+
+        paras.forEach(function (p) {
+          const runs = Array.from(p.getElementsByTagNameNS(wNs, "r"));
+          let fullText = "";
+          let isRed = false;
+
+          runs.forEach(function (r) {
+            let rText = "";
+            Array.from(r.childNodes).forEach(function (cn) {
+              if (cn.localName === "t") rText += cn.textContent;
+              else if (cn.localName === "tab") rText += "\t";
+              else if (cn.localName === "br") rText += "\n";
+            });
+            fullText += rText;
+
+            const rPr = r.getElementsByTagNameNS(wNs, "rPr")[0];
+            if (rPr && rText.trim().length > 0) {
+              const colorEl = rPr.getElementsByTagNameNS(wNs, "color")[0];
+              const hiEl = rPr.getElementsByTagNameNS(wNs, "highlight")[0];
+              if (colorEl) {
+                const val = colorEl.getAttributeNS(wNs, "val") || colorEl.getAttribute("w:val") || colorEl.getAttribute("val") || "";
+                if (/^(EE0000|FF0000|C00000|E00000|D00000|FF3300|CC0000)$/i.test(val)) isRed = true;
+              }
+              if (hiEl) {
+                const hVal = hiEl.getAttributeNS(wNs, "val") || hiEl.getAttribute("w:val") || "";
+                if (hVal && hVal !== "none") isRed = true;
+              }
+            }
+          });
+
+          const text = fullText.trim();
+          if (!text) return;
+
+          const pPr = p.getElementsByTagNameNS(wNs, "pPr")[0];
+          const hasNum = !!(pPr && pPr.getElementsByTagNameNS(wNs, "numPr")[0]);
+
+          if (text === "MỤC LỤC" || (/^MODULE\s+/i.test(text) && /\t\d+$/.test(text))) return;
+
+          const modMatch = text.match(/^MODULE\s+([^:]+):\s*(.+)$/i);
+          if (modMatch) {
+            inBody = true;
+            currentModuleCode = modMatch[1].trim().toUpperCase();
+            currentModuleTitle = modMatch[2].trim();
+            moduleQuestionCounter = 0;
+            if (!moduleMap[currentModuleCode]) {
+              moduleMap[currentModuleCode] = { code: currentModuleCode, title: currentModuleTitle, count: 0 };
+              moduleOrder.push(currentModuleCode);
+            }
+            return;
+          }
+
+          if (!inBody) return;
+
+          const optMatch = text.match(/^([A-Da-d])[\.\)]\s*(.+)$/);
+          if (optMatch && curQ && (!hasNum || curQ.options.length < 4) && !/^\d+[\)\.]\s+/.test(text)) {
+            const idx = curQ.options.length;
+            curQ.options.push(optMatch[2].replace(/\s+/g, " ").trim());
+            if (isRed) curQ.correctIndex = idx;
+            return;
+          }
+
+          if (hasNum || /^\d+[\)\.]\s+/.test(text)) {
+            if (curQ) questions.push(curQ);
+            globalIndex++;
+            moduleQuestionCounter++;
+            if (!moduleMap[currentModuleCode]) {
+              moduleMap[currentModuleCode] = { code: currentModuleCode, title: currentModuleTitle, count: 0 };
+              moduleOrder.push(currentModuleCode);
+            }
+            moduleMap[currentModuleCode].count++;
+            curQ = {
+              id: prefix + "-q" + globalIndex,
+              number: globalIndex,
+              moduleNumber: moduleQuestionCounter,
+              moduleCode: currentModuleCode,
+              moduleTitle: currentModuleTitle,
+              question: text.replace(/^\d+[\)\.]\s+/, "").replace(/\s+/g, " ").trim(),
+              options: [],
+              correctIndex: -1
+            };
+          } else if (curQ) {
+            const clean = text.replace(/\s+/g, " ").trim();
+            if (curQ.options.length === 0) {
+              curQ.question = (curQ.question + " " + clean).trim();
+            } else {
+              const last = curQ.options.length - 1;
+              curQ.options[last] = (curQ.options[last] + " " + clean).trim();
+              if (isRed) curQ.correctIndex = last;
+            }
+          }
+        });
+
+        if (curQ) questions.push(curQ);
+
+        const warnings = [];
+        questions.forEach(function (q) {
+          if (q.options.length < 2) warnings.push("Câu " + q.number + " chỉ có " + q.options.length + " đáp án.");
+          if (q.correctIndex < 0) warnings.push("Câu " + q.number + " (" + q.moduleCode + " câu " + q.moduleNumber + ") chưa tô đỏ đáp án đúng.");
+        });
+
+        return {
+          modules: moduleOrder.map(function (c) { return moduleMap[c]; }),
+          questions: questions,
+          warnings: warnings
+        };
+      }
+
+      document.getElementById("btn-parse").addEventListener("click", async function () {
+        const fileInput = document.getElementById("inp-docx");
+        const logEl = document.getElementById("parse-log");
+        const dlBtn = document.getElementById("btn-download");
+        const progId = document.getElementById("sel-program").value;
+        const setId = document.getElementById("sel-set").value;
+
+        if (!fileInput.files || !fileInput.files[0]) {
+          logEl.style.display = "block";
+          logEl.innerHTML = '<span style="color:var(--danger);font-weight:600">Vui lòng chọn file .docx trước!</span>';
+          return;
+        }
+
+        const file = fileInput.files[0];
+        try {
+          const buf = await file.arrayBuffer();
+          const xmlStr = await extractDocumentXml(buf);
+          const prefix = (progId === "co-ban" ? "cb" : "nc") + "-" + setId;
+          const parsed = parseWordXml(xmlStr, prefix);
+
+          if (parsed.questions.length === 0) {
+            throw new Error("Không tìm thấy câu hỏi nào. Hãy kiểm tra file có tiêu đề MODULE ...:... và đáp án A. B. C. D.");
+          }
+
+          const targetSet = bank.programs[progId].sets[setId];
+          targetSet.available = true;
+          targetSet.sourceFile = file.name;
+          targetSet.totalQuestions = parsed.questions.length;
+          targetSet.modules = parsed.modules;
+          targetSet.questions = parsed.questions;
+          bank.generatedAt = new Date().toISOString();
+
+          renderStatus();
+          dlBtn.disabled = false;
+
+          let warnHtml = "";
+          if (parsed.warnings.length > 0) {
+            warnHtml = '<div style="color:var(--danger);margin-top:6px">Cảnh báo (' + parsed.warnings.length + '): ' + escapeHtml(parsed.warnings.slice(0, 3).join(" | ")) + '</div>';
+          }
+          logEl.style.display = "block";
+          logEl.innerHTML =
+            '<div style="padding:10px 14px;border-radius:8px;background:var(--success-bg);border:1px solid var(--success-border);color:var(--success)">' +
+              '<strong>✓ Đã đọc thành công ' + parsed.questions.length + ' câu hỏi (' + parsed.modules.length + ' Module)</strong> cho <strong>' +
+              escapeHtml(bank.programs[progId].name + " - " + targetSet.name) + '</strong>. Nhấn nút <strong>"Tải file question-bank.js mới"</strong> rồi chép đè vào thư mục <code>phan-mem-thi/assets/data/question-bank.js</code>.' +
+              warnHtml +
+            '</div>';
+        } catch (err) {
+          logEl.style.display = "block";
+          logEl.innerHTML = '<span style="color:var(--danger);font-weight:600">Lỗi: ' + escapeHtml(err.message) + '</span>';
+        }
+      });
+
+      document.getElementById("btn-download").addEventListener("click", function () {
+        const jsText = "/* Cập nhật từ công cụ Quản lý bộ đề */\nwindow.QUESTION_BANK = " + JSON.stringify(bank, null, 2) + ";\n";
+        const blob = new Blob([jsText], { type: "application/javascript;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "question-bank.js";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+
+      renderStatus();
+    })();
+  </script>
+</body>
+</html>
